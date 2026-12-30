@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hub IA &amp; Equipe - Agencia de Turismo</title>
+<style>body{margin:0;font-family:system-ui,Arial;background:#0b141a;color:#e9edef}header{background:#1f2c34;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}h1{font-size:18px;margin:0}.sub{color:#8696a0;font-size:13px}main{max-width:900px;margin:auto;padding:12px}.card{background:#111b21;border:1px solid #222d34;border-radius:12px;padding:16px}input,textarea,select{width:100%;box-sizing:border-box;background:#2a3942;color:#e9edef;border:1px solid #374045;border-radius:8px;padding:11px;margin:6px 0}button{background:#00a884;color:#fff;border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}button.sec{background:#2a3942}button:disabled{opacity:.5}#chat{display:flex;flex-direction:column;gap:8px;min-height:45vh;max-height:62vh;overflow:auto;padding:8px 2px}.msg{max-width:82%;padding:9px 12px;border-radius:10px;background:#202c33;align-self:flex-start;white-space:pre-wrap;word-break:break-word}.msg.eu{background:#005c4b;align-self:flex-end}.msg.ia{background:#1d2b3a;border:1px solid #2a4a6b}.nome{color:#53bdeb;font-weight:700;font-size:13px}.meta{color:#aebac1;font-size:11px;text-align:right;margin-top:4px}.msg img{max-width:100%;border-radius:8px}.msg audio{width:260px;max-width:100%}.msg a{color:#53bdeb}.row{display:flex;gap:8px;align-items:flex-end}.row textarea{flex:1}.erro{color:#f15c6d}.ok{color:#00a884}#anexoInfo{color:#ffd279;font-size:13px}.hidden{display:none}</style></head><body>
+<header><div style="flex:1"><h1>Hub IA &amp; Equipe</h1><div class="sub">Agencia de Turismo - a IA responde curta, uma pergunta por vez, mesmo sem @IA</div></div><span id="quem"></span><button id="sair" class="sec hidden">Sair</button></header>
+<main><section id="loginBox" class="card"><h2>Entrar</h2><label>E-mail<input id="email" type="email" autocomplete="username"></label><label>Senha<input id="senha" type="password" autocomplete="current-password"></label><button id="entrar">Entrar</button><p id="loginMsg"></p></section>
+<section id="app" class="hidden"><label>Etapa<select id="etapa"></select></label><div id="objetivo" class="sub"></div><div id="chat" class="card"></div><div id="anexoInfo"></div>
+<div class="row"><button id="anexar" class="sec" title="Enviar audio, imagem ou documento">+</button><button id="gravar" class="sec" title="Gravar audio">🎙</button><textarea id="texto" rows="2" placeholder="Mensagem... @IA opcional; a IA percebe e responde. Pode mencionar @Nome"></textarea><button id="enviar">Enviar</button></div>
+<input id="arquivo" type="file" class="hidden" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"><p id="status" class="sub"></p></section></main>
+<script>
+var API='https://script.google.com/macros/s/AKfycbzDT3viFGaHf23DgMJySdJz9ex6l9S36YxHhKhCwBmeRCCXzgrn8BkotQiwQiHEi5ojNA/exec';
+var token=localStorage.getItem('hub_token')||'',usuario=null,etapas=[],mensagens=[],anexo=null,rec=null,chunks=[];
+function $(i){return document.getElementById(i)}
+function api(p){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)}).then(function(r){return r.text()}).then(function(t){var j=JSON.parse(t);if(!j.ok)throw new Error(j.erro||'Erro');return j})}
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function midia(m){if(!m.urlMidia)return'';var u=m.urlMidia,id=(u.match(/[?&]id=([^&]+)/)||u.match(/\/d\/([^/]+)/)||[])[1];var direto=id?'https://drive.google.com/uc?export=view&id='+id:u;
+ if(m.tipo==='imagem'||m.tipo==='foto')return '<br><img src="'+direto+'" alt="imagem">';
+ if(m.tipo==='audio')return '<br><audio controls src="'+direto+'"></audio>';
+ if(m.tipo==='video')return '<br><video controls style="max-width:100%" src="'+direto+'"></video>';
+ if(m.tipo==='documento'||m.tipo==='arquivo')return '<br><a target="_blank" href="'+u+'">📄 Abrir documento</a>';return''}
+function render(){var et=$('etapa').value;var e=etapas.filter(function(x){return x.ID_Etapa===et})[0];$('objetivo').textContent=e?((e.Objetivo||'')+' | '+(e.Status||'')):'';
+ var lista=mensagens.filter(function(m){return m.etapaId===et});
+ $('chat').innerHTML=lista.length?lista.map(function(m){var cls=m.tipoRemetente==='ia'?'ia':(usuario&&m.nome===usuario.nome?'eu':'');
+  return '<div class="msg '+cls+'"><div class="nome">'+esc(m.nome)+'</div>'+esc(m.mensagem)+midia(m)+'<div class="meta">'+esc(m.dataHora)+' '+esc(m.etapaId)+'</div></div>'}).join(''):'<p class="sub">Sem mensagens nesta etapa. Comece a conversa - a IA responde sem precisar mencionar.</p>';
+ $('chat').scrollTop=$('chat').scrollHeight}
+function boot(){return api({action:'bootstrap',token:token}).then(function(j){usuario=j.usuario;etapas=j.etapas||[];mensagens=j.mensagens||[];
+ $('loginBox').classList.add('hidden');$('app').classList.remove('hidden');$('sair').classList.remove('hidden');
+ $('quem').textContent=usuario.nome+' ('+(usuario.cargo||'')+')';
+ $('etapa').innerHTML=etapas.map(function(e){return '<option value="'+esc(e.ID_Etapa)+'">'+esc(e.ID_Etapa+' - '+e.Nome_Etapa)+'</option>'}).join('');render()})}
+$('entrar').onclick=function(){$('loginMsg').textContent='Entrando...';api({action:'login',email:$('email').value,senha:$('senha').value}).then(function(j){token=j.token;localStorage.setItem('hub_token',token);return boot()}).catch(function(e){$('loginMsg').innerHTML='<span class="erro">'+esc(e.message)+'</span>'})};
+$('sair').onclick=function(){localStorage.removeItem('hub_token');location.reload()};
+$('etapa').onchange=render;
+$('anexar').onclick=function(){$('arquivo').click()};
+function lerArquivo(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res({nome:f.name,mime:f.type||'application/octet-stream',base64:String(r.result).split(',')[1]})};r.onerror=rej;r.readAsDataURL(f)})}
+$('arquivo').onchange=function(){var f=$('arquivo').files[0];if(!f)return;if(f.size>15*1024*1024){alert('Maximo 15 MB');return}
+ lerArquivo(f).then(function(a){anexo=a;$('anexoInfo').textContent='Anexo pronto: '+a.nome+' (clique Enviar)'})};
+$('gravar').onclick=function(){if(rec&&rec.state==='recording'){rec.stop();return}
+ navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){chunks=[];rec=new MediaRecorder(st);
+  rec.ondataavailable=function(e){chunks.push(e.data)};
+  rec.onstop=function(){st.getTracks().forEach(function(t){t.stop()});$('gravar').textContent='🎙';
+   var blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});blob.name='audio-'+Date.now()+'.webm';
+   lerArquivo(blob).then(function(a){a.nome=blob.name;anexo=a;$('anexoInfo').textContent='Audio gravado pronto (clique Enviar)'})};
+  rec.start();$('gravar').textContent='⏹';$('status').textContent='Gravando... clique ⏹ para parar.'}).catch(function(e){alert('Microfone: '+e.message)})};
+$('enviar').onclick=function(){var t=$('texto').value.trim();if(!t&&!anexo)return;$('enviar').disabled=true;$('status').textContent='Enviando... a IA pode responder.';
+ api({action:'enviar',token:token,etapaId:$('etapa').value,texto:t,arquivo:anexo}).then(function(j){mensagens=j.mensagens||mensagens;$('texto').value='';anexo=null;$('arquivo').value='';$('anexoInfo').textContent='';
+  $('status').textContent=j.ia&&j.ia.respondeu?'IA respondeu.':(j.ia&&j.ia.erro?'IA: '+j.ia.erro:'Enviado.');render()})
+ .catch(function(e){$('status').innerHTML='<span class="erro">'+esc(e.message)+'</span>'})
+ .then(function(){$('enviar').disabled=false})};
+$('texto').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('enviar').click()}});
+setInterval(function(){if(token&&usuario)api({action:'listar',token:token}).then(function(j){mensagens=j.mensagens||mensagens;render()}).catch(function(){})},10000);
+if(token)boot().catch(function(){$('loginMsg').textContent='Sessao expirada, entre novamente.'});
+</script></body></html>
